@@ -17,21 +17,25 @@ DC_COLS = ["dc_p_home", "dc_p_draw", "dc_p_away"]
 
 
 def main():
-    df = pd.read_parquet(FEATURES_PATH)
-    df = df[(df["n_prior_home"] >= 3) & (df["n_prior_away"] >= 3)].reset_index(drop=True)
+    df_all = pd.read_parquet(FEATURES_PATH)
 
     dc = pd.read_parquet(DC_PATH).rename(columns={
         "p_home": "dc_p_home", "p_draw": "dc_p_draw", "p_away": "dc_p_away",
     })
-    df = df.merge(dc[["date", "home", "away"] + DC_COLS],
-                  on=["date", "home", "away"], how="left", validate="one_to_one")
-    print("dc coverage:", df[DC_COLS].notna().all(axis=1).mean().round(4))
+    df_all = df_all.merge(dc[["date", "home", "away"] + DC_COLS],
+                          on=["date", "home", "away"], how="left",
+                          validate="one_to_one")
+    print("dc coverage (all rows):", df_all[DC_COLS].notna().all(axis=1).mean().round(4))
+
+    df = df_all[(df_all["n_prior_home"] >= 3) & (df_all["n_prior_away"] >= 3)].reset_index(drop=True)
 
     cols = OPEN + DC_COLS
     train = df[df["date"] < VALID_START]
     valid = df[(df["date"] >= VALID_START) & (df["date"] < TEST_START)]
     full = df[df["date"] < TEST_START]
-    test = df[df["date"] >= TEST_START].reset_index(drop=True)
+    # predict on the full test window (same 1,290 rows as compare.py)
+    test = df_all[df_all["date"] >= TEST_START].reset_index(drop=True)
+    print("test rows:", len(test), "| missing dc in test:", test[DC_COLS].isna().any(axis=1).sum())
 
     dtrain = lgb.Dataset(train[cols], label=to_indices(train["result"]))
     dvalid = lgb.Dataset(valid[cols], label=to_indices(valid["result"]), reference=dtrain)
