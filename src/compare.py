@@ -1,6 +1,8 @@
 
 """One backtest table: all models on the same test window."""
 
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 
@@ -110,6 +112,32 @@ def main():
             **score(y, dc_probs),
         }
     )
+
+    # --- LightGBM variants (aligned on date/home/away) ---
+
+    lgbm_files = {
+        "lgbm_no_odds": "data/processed/lgbm_no_odds_test_predictions.parquet",
+        "lgbm_open_odds": "data/processed/lgbm_open_odds_test_predictions.parquet",
+        "lgbm_close_odds": "data/processed/lgbm_close_odds_test_predictions.parquet",
+        "lgbm_stacked": "data/processed/lgbm_stacked_test_predictions.parquet",
+    }
+
+    for name, path in lgbm_files.items():
+        if not Path(path).exists():
+            continue
+        preds = pd.read_parquet(path)
+        m = test.merge(
+            preds, on=["date", "home", "away"], how="left",
+            validate="one_to_one",
+        )
+        if m[["p_home", "p_draw", "p_away"]].isna().any().any():
+            print(f"skip {name}: missing predictions")
+            continue
+        yy = to_indices(m["result"])
+        rows.append({
+            "model": name,
+            **score(yy, m[["p_home", "p_draw", "p_away"]].to_numpy()),
+        })
 
     # --- Final comparison table ---
 

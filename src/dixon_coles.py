@@ -15,6 +15,7 @@ OUT = "data/processed/dc_test_predictions.parquet"
 
 TEST_START = "2023-08-01"
 XI = 0.0019
+L2 = 0.05
 MAX_GOALS = 10
 REFIT_DAYS = 7
 
@@ -76,7 +77,11 @@ class DixonColes:
                 - mu
             )
 
-            return -np.sum(w * ll)
+            # L2 penalty keeps ratings finite early in a season when a team
+            # has only a handful of matches (otherwise the likelihood is flat).
+            penalty = L2 * (np.sum(att ** 2) + np.sum(dfn ** 2))
+
+            return -np.sum(w * ll) + penalty
 
         # Initial parameter values.
         x0 = np.zeros(2 * n + 2)
