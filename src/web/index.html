@@ -1,0 +1,494 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>football-edge — Premier League probabilities</title>
+<style>
+  :root {
+    color-scheme: light;
+    --page: #f9f9f7;
+    --surface-1: #fcfcfb;
+    --text-primary: #0b0b0b;
+    --text-secondary: #52514e;
+    --text-muted: #898781;
+    --grid: #e1e0d9;
+    --baseline: #c3c2b7;
+    --border: rgba(11, 11, 11, 0.10);
+    --series-1: #2a78d6;
+    --series-2: #eb6834;
+    --series-3: #1baf7a;
+    --good: #006300;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --page: #0d0d0d;
+      --surface-1: #1a1a19;
+      --text-primary: #f0efec;
+      --text-secondary: #c3c2b7;
+      --text-muted: #898781;
+      --grid: #2c2c2a;
+      --baseline: #383835;
+      --border: rgba(255, 255, 255, 0.10);
+      --series-1: #3987e5;
+      --series-2: #d95926;
+      --series-3: #199e70;
+      --good: #0ca30c;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--page);
+    color: var(--text-primary);
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    font-size: 14px;
+    line-height: 1.45;
+  }
+  main { max-width: 1180px; margin: 0 auto; padding: 28px 20px 60px; }
+  header { margin-bottom: 22px; }
+  h1 { font-size: 24px; font-weight: 650; margin: 0 0 4px; letter-spacing: -0.01em; }
+  .sub { color: var(--text-secondary); margin: 0; }
+  .disclaimer { color: var(--text-muted); font-size: 12px; margin-top: 6px; }
+  h2 { font-size: 16px; font-weight: 600; margin: 0 0 2px; }
+  .section-note { color: var(--text-secondary); font-size: 13px; margin: 0 0 12px; }
+  section { margin-top: 34px; }
+
+  /* stat tiles */
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+  .tile {
+    background: var(--surface-1);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+  }
+  .tile .label { color: var(--text-secondary); font-size: 12px; }
+  .tile .value { font-size: 26px; font-weight: 600; margin-top: 2px; }
+  .tile .meta { color: var(--text-muted); font-size: 12px; margin-top: 2px; }
+
+  /* cards */
+  .card {
+    background: var(--surface-1);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px 18px;
+    overflow-x: auto;
+  }
+
+  /* filters */
+  .filters { display: flex; gap: 6px; margin: 0 0 12px; flex-wrap: wrap; }
+  .filters button {
+    font: inherit; font-size: 12.5px; color: var(--text-secondary);
+    background: var(--surface-1); border: 1px solid var(--border);
+    border-radius: 999px; padding: 4px 12px; cursor: pointer;
+  }
+  .filters button:hover { background: var(--grid); }
+  .filters button.active { color: var(--text-primary); font-weight: 600; border-color: var(--text-secondary); }
+
+  /* legend */
+  .legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); margin: 0 0 10px; }
+  .legend .key { display: inline-flex; align-items: center; gap: 6px; }
+  .legend .swatch { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+
+  /* tables */
+  table { border-collapse: collapse; width: 100%; }
+  th {
+    text-align: left; font-weight: 500; color: var(--text-muted); font-size: 11.5px;
+    text-transform: uppercase; letter-spacing: 0.04em; padding: 6px 8px;
+    border-bottom: 1px solid var(--grid); white-space: nowrap;
+  }
+  td { padding: 9px 8px; border-bottom: 1px solid var(--grid); vertical-align: middle; }
+  tr:last-child td { border-bottom: none; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .fixture { font-weight: 550; white-space: nowrap; }
+  .when { color: var(--text-secondary); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .muted { color: var(--text-muted); }
+  .badge {
+    display: inline-block; font-size: 11px; color: var(--text-secondary);
+    border: 1px solid var(--border); border-radius: 999px; padding: 1px 8px; white-space: nowrap;
+  }
+
+  /* probability bar: thin segmented bar, 2px surface gaps, rounded ends */
+  .pbar { display: flex; gap: 2px; height: 8px; width: 190px; }
+  .pbar .seg { height: 8px; border-radius: 4px; min-width: 2px; }
+  .pbar .seg.home { background: var(--series-1); }
+  .pbar .seg.draw { background: var(--series-2); }
+  .pbar .seg.away { background: var(--series-3); }
+  .prob-nums { display: flex; gap: 10px; font-variant-numeric: tabular-nums; font-size: 12.5px; margin-top: 4px; color: var(--text-secondary); }
+  .prob-nums b { color: var(--text-primary); font-weight: 600; }
+
+  /* backtest chart */
+  .chart { position: relative; padding: 8px 0 4px; }
+  .row { display: grid; grid-template-columns: 180px 1fr; align-items: center; gap: 10px; height: 30px; }
+  .row .name { font-size: 12.5px; color: var(--text-secondary); text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row.bench .name { color: var(--text-primary); font-weight: 600; }
+  .track { position: relative; height: 30px; }
+  .bar {
+    position: absolute; left: 0; top: 7px; height: 16px;
+    border-radius: 0 4px 4px 0; background: var(--series-1);
+    transition: filter 120ms ease;
+  }
+  .bar.bench { background: var(--series-2); }
+  .bar:hover, .bar:focus-visible { filter: brightness(1.12); outline: none; }
+  .tip-value { position: absolute; top: 5px; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--text-primary); white-space: nowrap; pointer-events: none; }
+  .axis { position: relative; height: 22px; margin-left: 190px; }
+  .axis .tick { position: absolute; top: 4px; font-size: 11px; color: var(--text-muted); transform: translateX(-50%); font-variant-numeric: tabular-nums; }
+  .gridline { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--grid); pointer-events: none; }
+  .baseline { position: absolute; left: 0; top: 0; bottom: 0; width: 1px; background: var(--baseline); pointer-events: none; }
+
+  /* tooltip */
+  #tooltip {
+    position: fixed; z-index: 50; pointer-events: none; opacity: 0;
+    background: var(--surface-1); color: var(--text-primary);
+    border: 1px solid var(--border); border-radius: 8px;
+    padding: 8px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,0.14);
+    transition: opacity 80ms ease; max-width: 260px;
+  }
+  #tooltip .t-val { font-weight: 650; font-size: 13.5px; }
+  #tooltip .t-lab { color: var(--text-secondary); }
+  #tooltip .t-key { display: inline-block; width: 12px; height: 2px; border-radius: 1px; margin-right: 6px; vertical-align: middle; }
+
+  details { margin-top: 10px; }
+  summary { cursor: pointer; color: var(--text-secondary); font-size: 12.5px; }
+  .empty { color: var(--text-muted); font-size: 13px; padding: 8px 0; }
+  .kv { display: grid; grid-template-columns: 170px 1fr; gap: 4px 14px; font-size: 13px; }
+  .kv dt { color: var(--text-secondary); }
+  .kv dd { margin: 0; font-variant-numeric: tabular-nums; }
+  footer { margin-top: 40px; color: var(--text-muted); font-size: 12px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>football-edge</h1>
+    <p class="sub">Premier League 1X2 probability forecasts, fair odds (1/p), and Dixon-Coles scoreline markets.</p>
+    <p class="disclaimer">Analytics only — not betting advice. Probabilities are calibrated estimates, not certainties.</p>
+  </header>
+
+  <div class="tiles" id="tiles"></div>
+
+  <section>
+    <h2>Upcoming fixtures</h2>
+    <p class="section-note" id="fixtures-note"></p>
+    <div class="filters" role="group" aria-label="Fixture range">
+      <button type="button" data-n="10" class="active">Next 10</button>
+      <button type="button" data-n="20">Next 20</button>
+      <button type="button" data-n="40">Next 40</button>
+      <button type="button" data-n="0">All</button>
+    </div>
+    <div class="legend" aria-label="Probability colour key">
+      <span class="key"><span class="swatch" style="background:var(--series-1)"></span>Home win</span>
+      <span class="key"><span class="swatch" style="background:var(--series-2)"></span>Draw</span>
+      <span class="key"><span class="swatch" style="background:var(--series-3)"></span>Away win</span>
+    </div>
+    <div class="card">
+      <table id="fixtures-table">
+        <thead>
+          <tr>
+            <th>Date</th><th>Fixture</th><th>Model probability</th>
+            <th class="num">Fair H</th><th class="num">Fair D</th><th class="num">Fair A</th>
+            <th class="num">Market H / D / A</th>
+            <th class="num">Over 2.5</th><th>Top score</th><th>Model</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <h2>Backtest — log loss on 1,300 held-out matches</h2>
+    <p class="section-note">Lower is better. Test window 2023-08-01 → 2026-12-21, chronological split. The bookmaker closing line is the benchmark.</p>
+    <div class="card">
+      <div class="chart" id="backtest-chart"></div>
+      <details>
+        <summary>Table view</summary>
+        <table id="backtest-table">
+          <thead><tr><th>Model</th><th class="num">Log loss</th><th class="num">Brier</th><th class="num">Accuracy</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </details>
+    </div>
+  </section>
+
+  <section>
+    <h2>Production model</h2>
+    <p class="section-note">Two models are trained on all history before the first fixture: a stacked LightGBM when opening odds are available, and a no-odds GBM blended with Dixon-Coles when they are not.</p>
+    <div class="card"><dl class="kv" id="model-kv"></dl></div>
+  </section>
+
+  <section>
+    <h2>Settled predictions</h2>
+    <p class="section-note">Pre-kickoff snapshots graded against actual results (last snapshot taken before kickoff).</p>
+    <div class="card" id="settled-card"><p class="empty">Nothing settled yet — predictions are graded once the fixtures have been played.</p></div>
+  </section>
+
+  <footer>football-edge · data: football-data.co.uk, openfootball/football.json · models: LightGBM + Dixon-Coles</footer>
+</main>
+<div id="tooltip" role="tooltip"></div>
+
+<script>
+const $ = (sel) => document.querySelector(sel);
+const tooltip = $("#tooltip");
+const fmtPct = (v) => (v == null || Number.isNaN(v)) ? "—" : (v * 100).toFixed(0) + "%";
+const fmt2 = (v) => (v == null || Number.isNaN(v)) ? "—" : Number(v).toFixed(2);
+const fmtDate = (s) => {
+  const d = new Date(s + "T00:00:00");
+  return d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+};
+
+function showTip(html, x, y) {
+  tooltip.innerHTML = html;
+  tooltip.style.opacity = "1";
+  const r = tooltip.getBoundingClientRect();
+  let left = x + 14, top = y - r.height - 10;
+  if (left + r.width > window.innerWidth - 8) left = x - r.width - 14;
+  if (top < 8) top = y + 14;
+  tooltip.style.left = left + "px";
+  tooltip.style.top = top + "px";
+}
+function hideTip() { tooltip.style.opacity = "0"; }
+
+function el(tag, cls, text) {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text != null) n.textContent = text;
+  return n;
+}
+
+function renderTiles(health, backtest, predictions) {
+  const tiles = $("#tiles");
+  tiles.innerHTML = "";
+  const byName = Object.fromEntries(backtest.map(r => [r.model, r]));
+  const stacked = byName["lgbm_stacked"], close = byName["bookmaker_close"];
+  const blend = byName["no_odds_blend"];
+  const next = predictions.length ? predictions[0].date : null;
+  const items = [
+    { label: "Upcoming fixtures", value: String(predictions.length), meta: next ? "next: " + fmtDate(next) : "none" },
+    { label: "Stacked model (with odds)", value: stacked ? stacked.log_loss.toFixed(4) : "—", meta: stacked ? "log loss · accuracy " + fmtPct(stacked.accuracy) : "" },
+    { label: "No-odds blend", value: blend ? blend.log_loss.toFixed(4) : "—", meta: blend ? "log loss · accuracy " + fmtPct(blend.accuracy) : "" },
+    { label: "Closing line (benchmark)", value: close ? close.log_loss.toFixed(4) : "—", meta: "bookmaker closing odds" },
+  ];
+  for (const it of items) {
+    const t = el("div", "tile");
+    t.appendChild(el("div", "label", it.label));
+    t.appendChild(el("div", "value", it.value));
+    t.appendChild(el("div", "meta", it.meta));
+    tiles.appendChild(t);
+  }
+}
+
+let ALL_PREDICTIONS = [];
+
+function renderFixtures(predictions) {
+  const tbody = $("#fixtures-table tbody");
+  tbody.innerHTML = "";
+  const note = $("#fixtures-note");
+  if (!predictions.length) {
+    note.textContent = "No predictions yet — run python src/predict_fixtures.py.";
+    return;
+  }
+  const hasOdds = predictions.some(p => p.mkt_home != null);
+  note.textContent = `${predictions.length} fixtures through ${predictions[predictions.length - 1].date}` +
+    (hasOdds ? " · opening odds available for some fixtures" : " · no market odds in feed yet — no-odds model path in use");
+
+  for (const p of predictions) {
+    const tr = document.createElement("tr");
+
+    const tdWhen = el("td", "when", fmtDate(p.date) + (p.time ? " · " + p.time : ""));
+    tr.appendChild(tdWhen);
+
+    tr.appendChild(el("td", "fixture", `${p.home} v ${p.away}`));
+
+    // probability bar cell
+    const tdProb = el("td");
+    const bar = el("div", "pbar");
+    bar.setAttribute("role", "img");
+    bar.setAttribute("aria-label", `Home ${fmtPct(p.p_home)}, draw ${fmtPct(p.p_draw)}, away ${fmtPct(p.p_away)}`);
+    const segs = [
+      { cls: "home", val: p.p_home, name: "Home win", color: "var(--series-1)", team: p.home },
+      { cls: "draw", val: p.p_draw, name: "Draw", color: "var(--series-2)", team: "Draw" },
+      { cls: "away", val: p.p_away, name: "Away win", color: "var(--series-3)", team: p.away },
+    ];
+    for (const s of segs) {
+      const seg = el("div", "seg " + s.cls);
+      seg.style.flex = `${Math.max(s.val, 0.001)} 1 0`;
+      seg.tabIndex = 0;
+      const tip = `<span class="t-key" style="background:${s.color}"></span><span class="t-val">${fmtPct(s.val)}</span> <span class="t-lab">${s.name} — ${s.team}</span><br><span class="t-lab">fair odds ${fmt2(1 / s.val)}</span>`;
+      seg.addEventListener("pointermove", (e) => showTip(tip, e.clientX, e.clientY));
+      seg.addEventListener("pointerleave", hideTip);
+      seg.addEventListener("focus", () => {
+        const r = seg.getBoundingClientRect();
+        showTip(tip, r.left + r.width / 2, r.top);
+      });
+      seg.addEventListener("blur", hideTip);
+      bar.appendChild(seg);
+    }
+    tdProb.appendChild(bar);
+    const nums = el("div", "prob-nums");
+    nums.appendChild(el("span", null, "H "));
+    nums.lastChild.appendChild(el("b", null, fmtPct(p.p_home)));
+    nums.appendChild(el("span", null, "D "));
+    nums.lastChild.appendChild(el("b", null, fmtPct(p.p_draw)));
+    nums.appendChild(el("span", null, "A "));
+    nums.lastChild.appendChild(el("b", null, fmtPct(p.p_away)));
+    tdProb.appendChild(nums);
+    tr.appendChild(tdProb);
+
+    for (const k of ["fair_home", "fair_draw", "fair_away"]) {
+      tr.appendChild(el("td", "num", fmt2(p[k])));
+    }
+    const mkt = p.mkt_home == null ? "—" : `${fmtPct(p.mkt_home)} / ${fmtPct(p.mkt_draw)} / ${fmtPct(p.mkt_away)}`;
+    tr.appendChild(el("td", "num" + (p.mkt_home == null ? " muted" : ""), mkt));
+    tr.appendChild(el("td", "num", fmtPct(p.p_over25)));
+    tr.appendChild(el("td", null, `${p.top_score} (${fmtPct(p.top_score_p)})`));
+    const tdModel = el("td");
+    tdModel.appendChild(el("span", "badge", p.model_used === "stacked_open_odds" ? "stacked + odds" : "no-odds blend"));
+    tr.appendChild(tdModel);
+
+    tbody.appendChild(tr);
+  }
+}
+
+function applyFixtureFilter(n) {
+  const slice = n > 0 ? ALL_PREDICTIONS.slice(0, n) : ALL_PREDICTIONS;
+  renderFixtures(slice);
+  document.querySelectorAll(".filters button").forEach(b => {
+    b.classList.toggle("active", Number(b.dataset.n) === n);
+  });
+}
+
+function renderBacktest(backtest) {
+  const chart = $("#backtest-chart");
+  chart.innerHTML = "";
+  const rows = backtest.slice().sort((a, b) => a.log_loss - b.log_loss);
+  const maxLL = 1.25;  // headroom so the end-label never clips on the longest bar
+  const widthPct = (ll) => Math.max(0, Math.min(100, (ll / maxLL) * 100));
+
+  // gridlines at 0, 0.25, 0.5, 0.75, 1.0
+  const ticks = [0, 0.25, 0.5, 0.75, 1.0];
+  const axis = el("div", "axis");
+  for (const t of ticks) {
+    const lab = el("span", "tick", t === 0 ? "0" : t.toFixed(2));
+    lab.style.left = widthPct(t) + "%";
+    axis.appendChild(lab);
+  }
+
+  const plot = el("div");
+  for (const r of rows) {
+    const isBench = r.model === "bookmaker_close";
+    const row = el("div", "row" + (isBench ? " bench" : ""));
+    row.appendChild(el("div", "name", r.model));
+    const track = el("div", "track");
+    const base = el("div", "baseline");
+    track.appendChild(base);
+    for (const t of ticks.slice(1)) {
+      const g = el("div", "gridline");
+      g.style.left = widthPct(t) + "%";
+      track.appendChild(g);
+    }
+    const bar = el("div", "bar" + (isBench ? " bench" : ""));
+    bar.style.width = widthPct(r.log_loss) + "%";
+    bar.tabIndex = 0;
+    const tip = `<span class="t-key" style="background:${isBench ? "var(--series-2)" : "var(--series-1)"}"></span><span class="t-val">${r.log_loss.toFixed(4)}</span> <span class="t-lab">log loss</span><br><span class="t-lab">${r.model}</span><br><span class="t-lab">Brier ${r.brier.toFixed(4)} · accuracy ${fmtPct(r.accuracy)}</span>`;
+    bar.addEventListener("pointermove", (e) => showTip(tip, e.clientX, e.clientY));
+    bar.addEventListener("pointerleave", hideTip);
+    bar.addEventListener("focus", () => {
+      const rr = bar.getBoundingClientRect();
+      showTip(tip, rr.right, rr.top);
+    });
+    bar.addEventListener("blur", hideTip);
+    track.appendChild(bar);
+    const val = el("span", "tip-value", r.log_loss.toFixed(4));
+    val.style.left = `calc(${widthPct(r.log_loss)}% + 8px)`;
+    track.appendChild(val);
+    row.appendChild(track);
+    plot.appendChild(row);
+  }
+  chart.appendChild(plot);
+  chart.appendChild(axis);
+
+  const tb = $("#backtest-table tbody");
+  tb.innerHTML = "";
+  for (const r of rows) {
+    const tr = document.createElement("tr");
+    tr.appendChild(el("td", null, r.model));
+    tr.appendChild(el("td", "num", r.log_loss.toFixed(4)));
+    tr.appendChild(el("td", "num", r.brier.toFixed(4)));
+    tr.appendChild(el("td", "num", fmtPct(r.accuracy)));
+    tb.appendChild(tr);
+  }
+}
+
+function renderModel(meta) {
+  const dl = $("#model-kv");
+  dl.innerHTML = "";
+  if (!meta) {
+    dl.appendChild(el("p", "empty", "Production models not trained yet — run python src/model.py."));
+    return;
+  }
+  const rows = [
+    ["Trained at", meta.trained_at],
+    ["Training matches", String(meta.n_train)],
+    ["Training window", `${meta.train_date_min} → ${meta.train_date_max}`],
+    ["Stacked model", `${meta.rounds_stacked} trees · ${meta.features_stacked.length} features (opening odds + DC + form)`],
+    ["No-odds model", `${meta.rounds_no_odds} trees · ${meta.features_no_odds.length} features · blended ${Math.round(meta.no_odds_blend * 100)}% GBM / ${Math.round((1 - meta.no_odds_blend) * 100)}% Dixon-Coles`],
+  ];
+  for (const [k, v] of rows) {
+    dl.appendChild(el("dt", null, k));
+    dl.appendChild(el("dd", null, v));
+  }
+}
+
+function renderSettled(settled) {
+  const card = $("#settled-card");
+  if (!settled.length) return;
+  card.innerHTML = "";
+  const table = el("table");
+  const thead = el("thead");
+  const hr = el("tr");
+  for (const h of ["Date", "Fixture", "Result", "Model H / D / A", "Correct", "Log loss"]) hr.appendChild(el("th", null, h));
+  thead.appendChild(hr);
+  table.appendChild(thead);
+  const tbody = el("tbody");
+  for (const s of settled) {
+    const tr = document.createElement("tr");
+    tr.appendChild(el("td", "when", s.date));
+    tr.appendChild(el("td", "fixture", `${s.home} v ${s.away}`));
+    tr.appendChild(el("td", null, `${s.result} (${s.home_goals}–${s.away_goals})`));
+    tr.appendChild(el("td", "num", `${fmtPct(s.p_home)} / ${fmtPct(s.p_draw)} / ${fmtPct(s.p_away)}`));
+    tr.appendChild(el("td", null, s.correct ? "✓" : "✗"));
+    tr.appendChild(el("td", "num", s.log_loss.toFixed(3)));
+    tbody.appendChild(tr);
+  }
+  table.appendChild(tbody);
+  card.appendChild(table);
+}
+
+async function load() {
+  try {
+    const [health, predictions, backtest, models, settled] = await Promise.all([
+      fetch("/health").then(r => r.json()),
+      fetch("/predictions").then(r => r.ok ? r.json() : []).catch(() => []),
+      fetch("/backtest").then(r => r.json()),
+      fetch("/models").then(r => r.ok ? r.json() : null).catch(() => null),
+      fetch("/settled").then(r => r.ok ? r.json() : []).catch(() => []),
+    ]);
+    renderTiles(health, backtest, predictions);
+    ALL_PREDICTIONS = predictions;
+    applyFixtureFilter(10);
+    document.querySelectorAll(".filters button").forEach(b => {
+      b.addEventListener("click", () => applyFixtureFilter(Number(b.dataset.n)));
+    });
+    renderBacktest(backtest);
+    renderModel(models);
+    renderSettled(settled);
+  } catch (err) {
+    $("#fixtures-note").textContent = "Could not load data from the API: " + err.message;
+  }
+}
+load();
+</script>
+</body>
+</html>

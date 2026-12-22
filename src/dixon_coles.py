@@ -114,8 +114,8 @@ class DixonColes:
 
         return self
 
-    def predict_proba(self, home, away):
-        """Predict home win, draw, and away win probabilities."""
+    def score_matrix(self, home, away):
+        """Return the normalized (MAX_GOALS+1)^2 joint score probability matrix."""
         lam = np.exp(
             self.att.get(home, 0.0)
             + self.dfn.get(away, 0.0)
@@ -143,7 +143,11 @@ class DixonColes:
 
         mat = np.clip(mat, 0, None)
         mat /= mat.sum()
+        return mat
 
+    def predict_proba(self, home, away):
+        """Predict home win, draw, and away win probabilities."""
+        mat = self.score_matrix(home, away)
         return np.array(
             [
                 np.tril(mat, -1).sum(),
@@ -151,6 +155,26 @@ class DixonColes:
                 np.triu(mat, 1).sum(),
             ]
         )
+
+    def market_probs(self, home, away, line=2.5, top_n=3):
+        """Derived markets from the score matrix: O/U, BTTS, top scorelines."""
+        mat = self.score_matrix(home, away)
+        g = np.arange(MAX_GOALS + 1)
+        gh, ga = np.meshgrid(g, g, indexing="ij")
+        over = float(mat[(gh + ga) > line].sum())
+        btts = float(mat[(gh > 0) & (ga > 0)].sum())
+        flat = mat.ravel()
+        order = np.argsort(flat)[::-1][:top_n]
+        scores = []
+        for idx in order:
+            hg, ag = divmod(int(idx), MAX_GOALS + 1)
+            scores.append({"home_goals": hg, "away_goals": ag, "prob": float(flat[idx])})
+        return {
+            "p_over": over,
+            "p_under": 1.0 - over,
+            "p_btts": btts,
+            "top_scores": scores,
+        }
 
 
 def rolling_predict(df, test):
