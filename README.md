@@ -17,7 +17,9 @@ data/processed/pl_features.parquet     56 features per match
    ├── src/train_lgbm.py    LightGBM: no_odds / open_odds / close_odds
    ├── src/dixon_coles.py   Dixon-Coles (time decay, weekly refit)
    ├── src/dc_all.py        full-history rolling DC → stacking features
-   └── src/stack.py         LightGBM + DC probabilities
+   ├── src/stack.py         LightGBM + DC probabilities
+   ├── src/predict_fixtures.py  match-day predictions for upcoming fixtures
+   └── src/api.py           FastAPI service over stored predictions
    ▼
 src/compare.py            one backtest table, all models, same test window
 ```
@@ -26,7 +28,7 @@ src/compare.py            one backtest table, all models, same test window
 
 ```bash
 python -m venv .venv && source .venv/Scripts/activate
-pip install pandas numpy pyarrow scipy scikit-learn lightgbm matplotlib requests
+pip install pandas numpy pyarrow scipy scikit-learn lightgbm matplotlib requests fastapi uvicorn httpx2
 
 python src/download.py        # fetch 15 seasons
 python src/clean.py           # → pl_matches.parquet
@@ -36,6 +38,16 @@ python src/train_lgbm.py      # → lgbm_*_test_predictions.parquet
 python src/dc_all.py          # → dc_all_predictions.parquet (2012→2026, ~10 min)
 python src/stack.py           # → lgbm_stacked_test_predictions.parquet
 python src/compare.py         # the table
+```
+
+Match-day use:
+
+```bash
+# refresh results + fixtures, then predict upcoming E0 fixtures
+python src/download.py && python src/clean.py && python src/features.py
+curl -sL -o data/raw/fixtures.csv https://www.football-data.co.uk/fixtures.csv
+python src/predict_fixtures.py            # → predictions.parquet (today onward)
+uvicorn src.api:app --reload              # http://127.0.0.1:8000/
 ```
 
 ## Evaluation protocol
