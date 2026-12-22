@@ -15,7 +15,7 @@ PREDICTIONS = Path("data/processed/predictions.parquet")
 COMPARE_ROWS = [
     ("bookmaker_close", 0.9685, 0.5759, 0.5408),
     ("bookmaker_open_B365", 0.9740, 0.5799, 0.5338),
-    ("lgbm_stacked", None, None, None),
+    ("lgbm_stacked", 0.9804, 0.5829, 0.5346),
     ("lgbm_close_odds", 0.9809, 0.5821, 0.5292),
     ("lgbm_open_odds", 0.9842, 0.5845, 0.5308),
     ("dixon_coles", 0.9886, 0.5881, 0.5215),

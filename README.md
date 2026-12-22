@@ -9,7 +9,7 @@ against the bookmaker closing line. No betting advice; evaluation only.
 data/raw/*.csv            football-data.co.uk E0 season CSVs (gitignored)
    │  src/download.py
    ▼
-data/processed/pl_matches.parquet      5,470 matches, 2012/13 → 2026/27
+data/processed/pl_matches.parquet      5,480 matches, 2012/13 → 2026/27
    │  src/features.py  (leakage-safe, point-in-time)
    ▼
 data/processed/pl_features.parquet     56 features per match
@@ -53,10 +53,24 @@ uvicorn src.api:app --reload              # http://127.0.0.1:8000/
 ## Evaluation protocol
 
 - Train: matches before 2023-08-01. Validation (early stopping): 2022/23.
-- Test: 1,290 matches from 2023-08-01 to 2026-12-14, never shuffled.
+- Test: 1,300 matches from 2023-08-01 to 2026-12-21, never shuffled.
 - Metrics: log loss (headline), Brier, accuracy, calibration bins.
 - Benchmark: vig-free bookmaker closing line (AvgC for 2019+, Pinnacle PSC
-  before), log loss 0.9693.
+  before), log loss 0.9685.
+
+## Backtest (test window, log loss)
+
+| model | log_loss | brier | accuracy |
+|---|---|---|---|
+| bookmaker_close | 0.9685 | 0.5759 | 0.5408 |
+| bookmaker_open_B365 | 0.9740 | 0.5799 | 0.5338 |
+| lgbm_stacked | 0.9804 | 0.5829 | 0.5346 |
+| lgbm_close_odds | 0.9809 | 0.5821 | 0.5292 |
+| lgbm_open_odds | 0.9842 | 0.5845 | 0.5308 |
+| dixon_coles | 0.9886 | 0.5881 | 0.5215 |
+| lgbm_no_odds | 1.0095 | 0.6019 | 0.5200 |
+| base_rates | 1.0746 | 0.6505 | 0.4315 |
+| uniform | 1.0986 | 0.6667 | 0.4315 |
 
 ## Notes
 
