@@ -111,13 +111,13 @@ def build_features(df):
                 "promoted_home": prom_h, "promoted_away": prom_a,
             }
 
-            if hasattr(r, "B365H"):
+            if hasattr(r, "B365H") and not pd.isna(r.B365H):
                 op, ov = implied(r.B365H, r.B365D, r.B365A)
                 row.update({
                     "open_h": op[0], "open_d": op[1], "open_a": op[2],
                     "open_overround": ov,
                 })
-                if hasattr(r, "close_h"):
+                if hasattr(r, "close_h") and not pd.isna(r.close_h):
                     cp, _ = implied(r.close_h, r.close_d, r.close_a)
                     row.update({
                         "close_h": cp[0], "close_d": cp[1], "close_a": cp[2],
@@ -128,6 +128,9 @@ def build_features(df):
 
         # --- update state after the whole date (no same-day leakage) ---
         for r in day.itertuples(index=False):
+            # Upcoming fixtures have no result yet: do not update state.
+            if pd.isna(r.home_goals) or pd.isna(r.result):
+                continue
             h, a = r.home, r.away
             exp_h = 1.0 / (1.0 + 10.0 ** (-(elo[h] + HOME_ADV - elo[a]) / 400.0))
             act_h = 1.0 if r.result == "H" else (0.5 if r.result == "D" else 0.0)
